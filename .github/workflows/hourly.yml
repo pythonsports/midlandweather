@@ -1,0 +1,30 @@
+name: Hourly weather
+# Gathers the Midland weather every hour and leaves the files on the "live" release. The second time is a spare for hours when GitHub skips the first.
+on:
+  schedule:
+    - cron: '17,47 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: hourly
+  cancel-in-progress: false
+jobs:
+  gather:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      TZ: America/Toronto
+      MIDLAND_PUBLIC: '1'
+      MIDLAND_APART: '1'
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: node run.mjs
+      - name: Keep the schedule on (GitHub turns it off after 60 quiet days)
+        if: always()
+        run: gh workflow enable hourly.yml || true

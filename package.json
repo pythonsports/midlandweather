@@ -1,0 +1,6 @@
+{
+  "name": "midlandweather",
+  "private": true,
+  "type": "module",
+  "description": "Gathers the weather for midlandweather.pages.dev every hour. No packages to install."
+}
