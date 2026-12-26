@@ -13,16 +13,18 @@ export function level(x) {
   if (x.rain >= 0.1 || x.wet >= 0.3 || x.snow >= 0.05) return 1;
   return 0;
 }
+// what the trouble is, so a page can say why
+export const cause = (x) => (x.ice >= 10 ? 'ice' : x.squall >= 40 ? 'squall' : x.blow >= 30 ? 'blow' : x.snow >= 0.3 ? 'snow' : 'wet');
 export function drive(run, stations, now) {
   if (!run) return null; const i0 = Math.max(0, hourIndex(run, now)), left = run.meta.hours - 2 - i0, n = Math.min(36, left);
   return ROUTES.map((r) => {
     const pts = []; for (let d = 0; d < r.line.length; d += 4) pts.push({ km: d * r.step, lon: r.line[d][0], lat: r.line[d][1] });
-    const rows = [];
+    const rows = [], why = [];
     for (let h = 0; h < n; h++) rows.push({ t: Date.parse(run.meta.first) + (i0 + h) * HOUR, l: pts.map((p) => {
       const i = i0 + h + Math.round((p.km / r.km) * r.min / 60), g = (k, j = i) => at(run, k, p, j) ?? 0, pr = g('precip'), sn = g('snowWater');
-      return level({ temp: g('temp'), snow: sn, rain: Math.max(0, pr - sn), wet: pr + g('precip', i - 1) + g('precip', i - 2), squall: g('squall'), blow: g('blow'), ice: g('ice') });
+      const x = { temp: g('temp'), snow: sn, rain: Math.max(0, pr - sn), wet: pr + g('precip', i - 1) + g('precip', i - 2), squall: g('squall'), blow: g('blow'), ice: g('ice') }, v = level(x); if (v >= 2 && v >= (why[h]?.v ?? 0)) why[h] = { v, k: cause(x), p: Math.max(Math.round(x.ice), why[h]?.p ?? 0) }; return v;
     }) });
-    rows.forEach((x) => { x.worst = Math.max(...x.l); x.bad = x.l.filter((v) => v >= 2).length; });
+    rows.forEach((x, h) => { if (why[h]) { x.why = why[h].k; if (why[h].k === 'ice') x.p = why[h].p; } x.worst = Math.max(...x.l); x.bad = x.l.filter((v) => v >= 2).length; });
     const sensors = stations.filter((s) => s.road != null).map((s) => { let b = { d: 1e9 }; r.line.forEach((p, j) => { const d = km(s, { lon: p[0], lat: p[1] }); if (d < b.d) b = { d, km: j * r.step }; }); return { name: s.name, km: b.km, off: b.d, road: s.road, air: s.temp, dew: s.dew, freeze: s.roadFreeze, t: s.t, vis: s.vis }; }).filter((s) => s.off < 4).sort((a, b) => a.km - b.km);
     return { key: r.key, name: r.name, km: r.km, min: r.min, roads: r.roads, pts: pts.map((p) => round(p.km, 1)), rows, sensors };
   });
