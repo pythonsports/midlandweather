@@ -6,6 +6,7 @@ export const hr = (t) => { const h = h24(t); return `${h % 12 || 12} ${h < 12 ? 
 // a stretch of time. Noon and midnight are named, and the first AM or PM is dropped only inside one morning or one afternoon
 export const hr12 = (t) => { const h = h24(t); return h === 12 ? 'noon' : h === 0 ? 'midnight' : hr(t); };
 export const range = (a, b) => { const A = hr12(a), B = hr12(b); return b - a >= DAY ? `${A} ${wday(a)} to ${B} ${wday(b)}` : b - a < 12 * HR && /M$/.test(A) && A.slice(-2) === B.slice(-2) ? `${A.slice(0, -3)} to ${B}` : `${A} to ${B}`; };
+export const lying = (d, on = ' on the ground') => (d < 0.5 ? 'bare ground' : d < 1 ? `under 1 cm${on}` : `${Math.round(d)} cm${on}`); // snow on the ground, said one way everywhere
 export const list = (A) => (A.length < 2 ? A.join('') : `${A.slice(0, -1).join(', ')} and ${A.at(-1)}`);
 export const when = (t, now) => { const d = ymd(t); return d === ymd(now) ? 'today' : d === ymd(now + DAY) ? 'tomorrow' : wday(t); };
 export const noon = (t) => { const [y, m, d] = ymd(t).split('-').map(Number), g = Date.UTC(y, m - 1, d, 17); return g + (12 - h24(g)) * HR; };

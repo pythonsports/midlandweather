@@ -61,7 +61,7 @@ export function thaw(h, odds, now) {
 }
 
 export function christmas(rec, odds, h, now) {
-  const y = +ymd(now).slice(0, 4), md = ymd(now).slice(5); if (md < '12-10' || md > '12-25' || !rec) return null;
+  const y = +ymd(now).slice(0, 4), md = ymd(now).slice(5); if (md < '12-10' || now >= Date.UTC(y, 11, 25, 12) || !rec) return null; // by 7 AM on the day it is no longer a forecast
   const x = rec.christmas, eve = odds?.days.find((d) => d.date === `${y}-12-24`), day = odds?.days.find((d) => d.date === `${y}-12-25`), gone = h?.find((q) => q.depth < 1);
   const base = `The Midland area had 2 cm or more on the ground on ${x.white} of ${x.n} Christmas mornings since ${x.from}.`;
   let title, detail;

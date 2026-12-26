@@ -9,5 +9,9 @@ export function roll(S, now = Date.now()) {
   return { ...S, now, asOf: S.asOf ?? S.now, hours: H, city: S.city && { ...S.city, periods: left }, drive: (S.drive || []).map((q) => ({ ...q, rows: part(q.rows) })).filter((q) => q.rows.length), kp: (S.kp || []).filter((q) => q[0] > now - 3 * HR), later: S.later?.filter((q) => q.t > now - 3 * HR),
     midland: seen && m.temp != null ? { ...m, wind: h.wind, gust: h.gust, dir: h.dir, sky: h.sky, depth: h.depth } : { ...m, temp: h.temp, feels: h.feels, wind: h.wind, gust: h.gust, dir: h.dir, sky: h.sky, rain: h.rain, snow: h.snow, depth: h.depth, how: 'the forecast for this hour' } };
 }
+// When the oldest of the feeds that change by the hour was read, if that is long enough ago to say so; otherwise null.
+export const late = (S, now = Date.now()) => { const A = (S?.sources || []).filter((q) => ['stations', 'city'].includes(q.key)).map((q) => q.at || 0); const t = A.length ? Math.min(...A) : now; return now - t > 75 * 60e3 ? t : null; };
+// The app answers at once with its last good copy while the feeds load, so a page opened right after a restart should ask again soon. Milliseconds, or 0 when all is in.
+export const again = (S, tries) => { const L = (S?.sources || []).filter((q) => q.loading); return !L.length || tries > 9 ? 0 : L.some((q) => q.key !== 'grid') ? 6e3 : 45e3; };
 // A forecast saved in the small hours names today by its weekday, and the saver files that under the same weekday a week later. This puts it back.
 export function rightDay(c) { const t = Date.parse(c.capturedAt), d = ymd(t), far = ymd(noon(t) + 7 * DAY), F = c.forecasts; if (h24(t) >= 6 || !F?.[far] || F[d]?.high != null) return c; const { [far]: x, ...rest } = F; return { ...c, forecasts: { ...rest, [d]: { ...F[d], ...x } } }; }
