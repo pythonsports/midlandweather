@@ -1,20 +1,35 @@
 name: Hourly weather
-# Gathers the Midland weather every hour and leaves the files on the "live" release. GitHub skips most of the times
-# it is asked for: two an hour gave 2 rounds in the first 11 hours. So it is asked every 10 minutes, and run.mjs stops at once while the numbers are under 40 minutes old.
+# Gathers the Midland weather and leaves the files on the "live" release.
+# GitHub skips most scheduled times: asked 6 times an hour, it started one round in ten hours. So each round books the next one itself. The booked
+# round waits 40 minutes in the environment "next-round", which holds no machine while it waits. The schedule is only there to start the chain again if it breaks.
 on:
   schedule:
     - cron: '3,13,23,33,43,53 * * * *'
   workflow_dispatch:
+    inputs:
+      wait:
+        description: Wait 40 minutes first
+        type: boolean
+        default: false
 permissions:
   contents: write
   actions: write
-concurrency:
-  group: hourly
-  cancel-in-progress: false
 jobs:
+  wait:
+    if: ${{ inputs.wait }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: next-round
+    steps:
+      - run: echo "40 minutes are up"
   gather:
+    needs: wait
+    if: ${{ always() && needs.wait.result != 'failure' && needs.wait.result != 'cancelled' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    concurrency:
+      group: gather
+      cancel-in-progress: false
     env:
       TZ: America/Toronto
       MIDLAND_PUBLIC: '1'
@@ -26,6 +41,11 @@ jobs:
         with:
           persist-credentials: false
       - run: node run.mjs
+      - name: Book the next round, unless one is already waiting
+        if: always()
+        run: |
+          n=$(gh run list --workflow hourly.yml --status waiting --json databaseId --jq length)
+          if [ "$n" = "0" ]; then gh workflow run hourly.yml -f wait=true; echo booked; else echo "$n already waiting"; fi
       - name: Keep the schedule on (GitHub turns it off after 60 quiet days)
         if: always()
         run: case "$(date +%d%H)" in 010[0-5]|150[0-5]) gh workflow enable hourly.yml || true ;; esac
