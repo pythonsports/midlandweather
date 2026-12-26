@@ -4,7 +4,7 @@ import fs from 'node:fs'; import { spawnSync } from 'node:child_process';
 const MIN = 6e4, sh = (c, a) => { const r = spawnSync(c, a, { encoding: 'utf8', timeout: 10 * MIN }); return { ok: r.status === 0, out: `${r.stdout || ''}${r.stderr || ''}`.trim() }; }, made = (f) => { try { return fs.readFileSync(f).readUInt32LE(4) * 1000; } catch { return 0; } }, wait = (ms) => new Promise((k) => setTimeout(k, ms));
 fs.mkdirSync('in', { recursive: true }); const got = sh('gh', ['release', 'download', 'live', '-D', 'in', '--clobber']); console.log(got.ok ? 'last round read' : `no last round: ${got.out}`);
 const age = Date.now() - made('in/state.json.gz'), timed = process.env.GITHUB_EVENT_NAME === 'schedule';
-if (timed && age < 40 * MIN) { console.log(`the numbers are ${Math.round(age / MIN)} minutes old, nothing to do`); process.exit(0); } // the second try of the hour, when the first one worked
+if (timed && age < 40 * MIN) { console.log(`the numbers are ${Math.round(age / MIN)} minutes old, nothing to do`); process.exit(0); } // most tries stop here
 if (fs.existsSync('in/keep.tar.gz')) { const t = sh('tar', ['-xzf', 'in/keep.tar.gz']); if (!t.ok) console.log(`the kept files could not be opened: ${t.out}`); }
 let done = false; for (let i = 0; i < 3 && !done; i++) { if (i) await wait(60e3); const r = sh('node', ['web/gather.mjs']); console.log(r.out); done = r.ok; }
 if (!done) { console.log(`the feeds did not answer; the numbers stay ${Math.round(age / MIN)} minutes old`); process.exit(age < 4 * 60 * MIN ? 0 : 1); }

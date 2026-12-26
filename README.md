@@ -1,6 +1,6 @@
 # midlandweather
 
-This gathers the weather for [midlandweather.pages.dev](https://midlandweather.pages.dev), a free page for Midland, Ontario. GitHub runs it every hour, so the page stays current by itself.
+This gathers the weather for [midlandweather.pages.dev](https://midlandweather.pages.dev), a free page for Midland, Ontario. GitHub is asked every 10 minutes and gathers again once the numbers are 40 minutes old. GitHub skips some of those times, so a gap can be longer.
 
 Each round asks public feeds, works out the hours ahead for Midland, and leaves the files on the [live release](../../releases/tag/live). The page reads them from there. There are no passwords in this repository.
 
