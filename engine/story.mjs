@@ -16,7 +16,7 @@ export function leads(caps, actual) {
 }
 // Every time a coming day's forecast high changed.
 export function moves(caps, today) {
-  const end = caps.at(-1), out = []; for (const d of Object.keys(end.forecasts).filter((k) => k > today).sort()) { const s = []; for (const c of caps) { const v = c.forecasts[d]?.high; if (v != null && v !== s.at(-1)?.[1]) s.push([Date.parse(c.capturedAt), v]); } if (s.length) out.push({ date: d, high: s.at(-1)[1], first: s[0][1], steps: s, move: s.at(-1)[1] - s[0][1] }); }
+  const end = caps.at(-1), out = []; for (const d of Object.keys(end.forecasts).filter((k) => k > today).sort()) { const s = []; for (const c of caps) { const v = c.forecasts[d]?.high; if (v != null && v !== s.at(-1)?.[1]) s.push([Date.parse(c.capturedAt), v]); } const w = []; for (const c of caps) { const v = c.forecasts[d]?.pop; if (v != null && v !== w.at(-1)?.[1]) w.push([Date.parse(c.capturedAt), v]); } if (s.length) out.push({ date: d, ...(w.length ? { pops: w } : {}), high: s.at(-1)[1], first: s[0][1], steps: s, move: s.at(-1)[1] - s[0][1] }); }
   return out;
 }
 // Every measured year for each pair of days in the coming week. Estimated readings are left out. The page picks the pair with
