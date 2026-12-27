@@ -14,7 +14,7 @@ export function hours(S) {
   const now = S.now, model = S.hours || [], off = new Map((S.city?.hourly || []).map((h) => [h.t, h])); if (!model.length) return [];
   const room = limits(S), told = (S.city?.hourly || []).some((h) => h.gust); const fit = settle(S), tEnd = (S.city?.hourly || []).filter((h) => h.temp != null).at(-1)?.t ?? Infinity; let last = 0; // how far the official temperature sat from the model at the end of its 24 hours
   return model.map((m) => {
-    const o = off.get(m.t), lead = Math.max(0, (m.t - now) / HR), out = { t: m.t, model: m.temp, official: o?.temp ?? null, sky: m.sky ?? 5, depth: m.depth, rain: m.rain, snow: m.snow, dir: m.dir, squall: m.squall, blow: m.blow, ice: m.ice, past: m.t < now };
+    const o = off.get(m.t), lead = Math.max(0, (m.t - now) / HR), out = { t: m.t, model: m.temp, official: o?.temp ?? null, sky: skyAt(S, m.t, o?.text, m.sky ?? 5), depth: m.depth, rain: m.rain, snow: m.snow, dir: m.dir, squall: m.squall, blow: m.blow, ice: m.ice, past: m.t < now };
     if (o?.temp != null) { last = o.temp - m.temp; out.temp = lerp(m.temp, o.temp, clamp(lead / 6)); } else { out.temp = lead < 2 ? m.temp : fit && m.t > tEnd ? m.temp + fit(m.t) : m.temp + last * Math.exp(-Math.max(0, lead - 24) / 9); const q = lead > 20 && room(m.t); if (q) out.temp = clamp(out.temp, q[0], q[1]); }
     out.pop = o?.pop ?? Math.round((m.pop ?? 0) / 10) * 10; if (out.pop >= 70) out.sky = Math.max(out.sky, 8); out.wind = o?.wind ?? m.wind; { const said = o && told ? null : gustSaid(S, m.t), g = o?.gust ?? (m.gust > m.wind + 2 ? m.gust : null) ?? said; out.gustKnown = g != null && g > out.wind; out.gust = Math.max(g ?? 0, out.wind); } out.feels = chill(out.temp, out.wind); out.text = o?.text ?? null; out.kind = kindAt(S, m.t, m.snow > m.rain || out.temp <= -0.5 ? 'snow' : 'rain'); return out;
   });
@@ -47,10 +47,12 @@ export function spans(H, ok, min = 1) { const out = []; let a = -1; for (let i =
 // a chance under 30 percent, so silence is kept as null and never turned into zero.
 // when the official words name only snow, or only rain, the hours follow them
 export function kindAt(S, t, was) { const s = (periodAt(S, t)?.text || '').toLowerCase(), snow = /\b(snow|flurries|squalls)\b/.test(s), rain = /\b(rain|showers|drizzle)\b/.test(s); return snow && !rain ? 'snow' : rain && !snow ? 'rain' : was; }
+// and when they plainly say sunny or cloudy, so do the hours. A day that changes ("clearing", "becoming cloudy") keeps the model's own hours
+export function skyAt(S, t, own, was) { const s = (own || periodAt(S, t)?.text || '').toLowerCase(); if (!s || /becoming|clearing|increasing|then|changing/.test(s.split('. ').slice(0, 2).join('. '))) return was; if (/mostly cloudy/.test(s)) return clamp(was, 6, 10); if (/^(mainly )?(sunny|clear)|^a few clouds/.test(s)) return Math.min(was, 3); if (/^(a )?mix of sun|^partly cloudy|^cloudy periods/.test(s)) return clamp(was, 3, 7); return /^(cloudy|overcast)/.test(s) ? Math.max(was, 9) : was; }
 export function periodAt(S, t) { const P = S.city?.periods || [], h = hourOf(t), day = h >= 6 && h < 18, k = dayOf(h < 6 ? t - 6 * HR : t), t0 = first(S); let d = 0; for (const p of P) { const night = p.low != null; if (dayOf(t0 + d * 24 * HR) === k && night === !day) return p; if (night) d++; } return null; }
 export function said(p) { const s = (p?.text || '').toLowerCase(), pc = s.match(/(\d+) percent chance/), wet = /\b(rain|showers|snow|flurries|drizzle|squalls)\b/.test(s); return { pop: pc ? +pc[1] : wet ? 100 : null, sky: /mainly sunny|a few clouds/.test(s) ? 3 : /mix of sun|partly cloudy|cloudy periods/.test(s) ? 5 : /^(sunny|clear)/.test(s) ? 1 : 9 }; }
 // The 10 km model on its own runs a degree or two off the official highs. Its hours, brought into line with everything else on the page.
-export function tamed(S, H, L) { const F = new Map(far(S, H, L).map((q) => [q.t, q])); return L.map((o) => { const q = F.get(o.t); return q && o.temp != null ? { ...o, temp: q.temp, feels: q.feels } : o; }); }
+export function tamed(S, H, L) { const F = new Map(far(S, H, L).map((q) => [q.t, q])); return L.map((o) => { const q = F.get(o.t); return q && o.temp != null ? { ...o, temp: q.temp, feels: q.feels, sky: o.sky == null ? q.sky : skyAt(S, o.t, null, o.sky) } : o; }); }
 // The longer view: one column for every three hours. The hours above while they last, then the 10 km model, joined without a jump
 // and kept within a degree of the official highs and lows.
 export function far(S, H, L) {
