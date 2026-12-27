@@ -27,9 +27,10 @@ export function gustSaid(S, t) {
   w.split(/\s+(?=(?:becoming|increasing|diminishing|veering|backing)\b)/i).forEach((s, i) => { const g = +(s.match(/gusting to (\d+)/)?.[1] ?? 0), m = s.match(/(?:\b(early|late)\s+)?(?:this |in the |over |near |by |before |after )?(morning|noon|afternoon|evening|midnight|overnight)\b/i), from = m && START[m[2].toLowerCase()][/early/i.test(m[1]) ? 0 : /late/i.test(m[1]) ? 2 : 1]; if (!i) v = g; else if (from == null) v = Math.max(v, g); else if (h >= from) v = g; }); return v || null;
 }
 // Past the official hours, the page stays inside the official highs and lows around that day.
-const dayOf = (t) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', year: 'numeric', month: '2-digit', day: '2-digit' }).format(t);
+// Making a formatter is slow and every hour asks for one, thousands of times a page, so there is one of each and it remembers its answers.
+const kept = (o) => { const f = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', ...o }), M = new Map(); return (t) => { let v = M.get(t); if (v === undefined) { if (M.size > 5000) M.clear(); M.set(t, v = f.format(t)); } return v; }; }, dayOf = kept({ year: 'numeric', month: '2-digit', day: '2-digit' });
 // After midnight the list still opens with the night that began the evening before, so its days are counted from that evening.
-const hourOf = (t) => +new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', hour: 'numeric', hourCycle: 'h23' }).format(t), first = (S) => (S.city?.periods?.[0]?.low != null && hourOf(S.now) < 12 ? S.now - 12 * HR : S.now);
+const hourText = kept({ hour: 'numeric', hourCycle: 'h23' }), hourOf = (t) => +hourText(t), first = (S) => (S.city?.periods?.[0]?.low != null && hourOf(S.now) < 12 ? S.now - 12 * HR : S.now);
 export function limits(S) { const P = S.city?.periods || [], by = {}, t0 = first(S); let d = 0; P.forEach((p, i) => { const night = p.low != null, k = dayOf(t0 + d * 24 * HR), v = p.high ?? p.low; if (v == null) return; (by[k] ??= []).push(v); if (night) { d++; (by[dayOf(t0 + d * 24 * HR)] ??= []).push(v); } void i; }); return (t) => { const a = by[dayOf(t)]; return a?.length > 1 ? [Math.min(...a), Math.max(...a)] : null; }; }
 // The next change worth a sentence: showers possible until, rain from, or dry through.
 // 2 AM on Monday is Sunday night to everyone but a clock
@@ -44,7 +45,7 @@ export function outlook(H, hr0, day0, fall = null) {
 export function spans(H, ok, min = 1) { const out = []; let a = -1; for (let i = 0; i <= H.length; i++) { const v = i < H.length && ok(H[i], i); if (v && a < 0) a = i; if (!v && a >= 0) { if (i - a >= min) out.push([a, i - 1]); a = -1; } } return out; }
 // What the official forecast says for a day or a night: the chance of rain or snow, and how much cloud. Environment Canada leaves out
 // a chance under 30 percent, so silence is kept as null and never turned into zero.
-export function periodAt(S, t) { const P = S.city?.periods || [], h = +new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', hour: 'numeric', hourCycle: 'h23' }).format(t), day = h >= 6 && h < 18, k = dayOf(h < 6 ? t - 6 * HR : t), t0 = first(S); let d = 0; for (const p of P) { const night = p.low != null; if (dayOf(t0 + d * 24 * HR) === k && night === !day) return p; if (night) d++; } return null; }
+export function periodAt(S, t) { const P = S.city?.periods || [], h = hourOf(t), day = h >= 6 && h < 18, k = dayOf(h < 6 ? t - 6 * HR : t), t0 = first(S); let d = 0; for (const p of P) { const night = p.low != null; if (dayOf(t0 + d * 24 * HR) === k && night === !day) return p; if (night) d++; } return null; }
 export function said(p) { const s = (p?.text || '').toLowerCase(), pc = s.match(/(\d+) percent chance/), wet = /\b(rain|showers|snow|flurries|drizzle|squalls)\b/.test(s); return { pop: pc ? +pc[1] : wet ? 100 : null, sky: /mainly sunny|a few clouds/.test(s) ? 3 : /mix of sun|partly cloudy|cloudy periods/.test(s) ? 5 : /^(sunny|clear)/.test(s) ? 1 : 9 }; }
 // The 10 km model on its own runs a degree or two off the official highs. Its hours, brought into line with everything else on the page.
 export function tamed(S, H, L) { const F = new Map(far(S, H, L).map((q) => [q.t, q])); return L.map((o) => { const q = F.get(o.t); return q && o.temp != null ? { ...o, temp: q.temp, feels: q.feels } : o; }); }
