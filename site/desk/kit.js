@@ -59,7 +59,7 @@ let fixed = null; export const fixUnit = (v) => { fixed = v; }; export const uni
 export const loops = new Set(); let gate = () => true; export const setGate = (f) => { gate = f; };
 export function canvas(host, draw, { fps = 30, dpr = 1.5, still = false, scaled = false, flat = false } = {}) { // flat: measure the box as laid out, not as a running animation shows it
   const c = el('canvas'), g = c.getContext('2d'), z = Math.min(dpr, devicePixelRatio || 1), o = { c, w: 0, h: 0, t0: null, last: -1e9, fps, host, dirty: true }; host.append(c);
-  const fit = () => { const r = flat ? { width: host.offsetWidth, height: host.offsetHeight } : host.getBoundingClientRect(); if (r.width < 2) return; o.k = scaled ? unit() : 1; o.w = r.width / o.k; o.h = r.height / o.k; c.width = Math.round(r.width * z); c.height = Math.round(r.height * z); o.dirty = true; }; new ResizeObserver(fit).observe(host); fit(); o.fit = fit;
+  const fit = () => { const r = flat ? { width: host.offsetWidth, height: host.offsetHeight } : host.getBoundingClientRect(); if (r.width < 2) { o.w = 0; return; } o.k = scaled ? unit() : 1; o.w = r.width / o.k; o.h = r.height / o.k; c.width = Math.round(r.width * z); c.height = Math.round(r.height * z); o.dirty = true; }; new ResizeObserver(fit).observe(host); fit(); o.fit = fit;
   o.tick = (ms) => { if (!c.isConnected) return false; if (!o.w || ms - o.last < 1000 / o.fps - 3 || (still && !o.dirty) || !gate(host)) return true; o.last = ms; o.t0 ??= ms; o.dirty = false; g.setTransform(z * o.k, 0, 0, z * o.k, 0, 0); g.clearRect(0, 0, o.w, o.h); draw(g, o.w, o.h, ms / 1000, (ms - o.t0) / 1000); return true; }; loops.add(o); return o;
 }
 export const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
