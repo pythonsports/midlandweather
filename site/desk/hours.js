@@ -16,7 +16,7 @@ export function hours(S) {
   return model.map((m) => {
     const o = off.get(m.t), lead = Math.max(0, (m.t - now) / HR), out = { t: m.t, model: m.temp, official: o?.temp ?? null, sky: m.sky ?? 5, depth: m.depth, rain: m.rain, snow: m.snow, dir: m.dir, squall: m.squall, blow: m.blow, ice: m.ice, past: m.t < now };
     if (o?.temp != null) { last = o.temp - m.temp; out.temp = lerp(m.temp, o.temp, clamp(lead / 6)); } else { out.temp = lead < 2 ? m.temp : fit && m.t > tEnd ? m.temp + fit(m.t) : m.temp + last * Math.exp(-Math.max(0, lead - 24) / 9); const q = lead > 20 && room(m.t); if (q) out.temp = clamp(out.temp, q[0], q[1]); }
-    out.pop = o?.pop ?? Math.round((m.pop ?? 0) / 10) * 10; if (out.pop >= 70) out.sky = Math.max(out.sky, 8); out.wind = o?.wind ?? m.wind; { const said = o && told ? null : gustSaid(S, m.t), g = o?.gust ?? (m.gust > m.wind + 2 ? m.gust : null) ?? said; out.gustKnown = g != null && g > out.wind; out.gust = Math.max(g ?? 0, out.wind); } out.feels = chill(out.temp, out.wind); out.text = o?.text ?? null; out.kind = m.snow > m.rain || out.temp <= -0.5 ? 'snow' : 'rain'; return out;
+    out.pop = o?.pop ?? Math.round((m.pop ?? 0) / 10) * 10; if (out.pop >= 70) out.sky = Math.max(out.sky, 8); out.wind = o?.wind ?? m.wind; { const said = o && told ? null : gustSaid(S, m.t), g = o?.gust ?? (m.gust > m.wind + 2 ? m.gust : null) ?? said; out.gustKnown = g != null && g > out.wind; out.gust = Math.max(g ?? 0, out.wind); } out.feels = chill(out.temp, out.wind); out.text = o?.text ?? null; out.kind = kindAt(S, m.t, m.snow > m.rain || out.temp <= -0.5 ? 'snow' : 'rain'); return out;
   });
 }
 // the official forecast puts gusts in its sentence for the day, not in its hourly table
@@ -45,6 +45,8 @@ export function outlook(H, hr0, day0, fall = null) {
 export function spans(H, ok, min = 1) { const out = []; let a = -1; for (let i = 0; i <= H.length; i++) { const v = i < H.length && ok(H[i], i); if (v && a < 0) a = i; if (!v && a >= 0) { if (i - a >= min) out.push([a, i - 1]); a = -1; } } return out; }
 // What the official forecast says for a day or a night: the chance of rain or snow, and how much cloud. Environment Canada leaves out
 // a chance under 30 percent, so silence is kept as null and never turned into zero.
+// when the official words name only snow, or only rain, the hours follow them
+export function kindAt(S, t, was) { const s = (periodAt(S, t)?.text || '').toLowerCase(), snow = /\b(snow|flurries|squalls)\b/.test(s), rain = /\b(rain|showers|drizzle)\b/.test(s); return snow && !rain ? 'snow' : rain && !snow ? 'rain' : was; }
 export function periodAt(S, t) { const P = S.city?.periods || [], h = hourOf(t), day = h >= 6 && h < 18, k = dayOf(h < 6 ? t - 6 * HR : t), t0 = first(S); let d = 0; for (const p of P) { const night = p.low != null; if (dayOf(t0 + d * 24 * HR) === k && night === !day) return p; if (night) d++; } return null; }
 export function said(p) { const s = (p?.text || '').toLowerCase(), pc = s.match(/(\d+) percent chance/), wet = /\b(rain|showers|snow|flurries|drizzle|squalls)\b/.test(s); return { pop: pc ? +pc[1] : wet ? 100 : null, sky: /mainly sunny|a few clouds/.test(s) ? 3 : /mix of sun|partly cloudy|cloudy periods/.test(s) ? 5 : /^(sunny|clear)/.test(s) ? 1 : 9 }; }
 // The 10 km model on its own runs a degree or two off the official highs. Its hours, brought into line with everything else on the page.
@@ -57,6 +59,6 @@ export function far(S, H, L) {
     const G = H.filter((h) => h.t >= t && h.t < t + 3 * HR), o = L.find((q) => q.t === t), next = L.find((q) => q.t === t + 3 * HR), sum = (k) => G.reduce((a, h) => a + (h[k] || 0), 0);
     if (G.length && t + 2 * HR <= end) { const g = G[0], gust = Math.max(...G.map((h) => h.gust)); return { ...g, t, pop: Math.max(...G.map((h) => h.pop)), rain: sum('rain'), snow: sum('snow'), gust, gustKnown: G.some((h) => h.gustKnown), kind: sum('snow') > sum('rain') ? 'snow' : g.kind, step: 3, from: 'near' }; }
     if (!o || o.temp == null) return null; const p = periodAt(S, t), w = said(p), q = room(t), fell = next?.wet != null && o.wet != null ? Math.max(0, next.wet - o.wet) : null; let temp = fit ? o.temp + fit(t) : o.temp + off * Math.exp(-Math.max(0, (t - (join?.t ?? t)) / HR) / 9); if (q) temp = clamp(temp, q[0], q[1]); const cold = temp <= 0.5; if (cold) depth += fell || 0; else depth = Math.max(0, depth - 0.4 * temp);
-    return { t, temp, model: o.temp, wind: o.wind, gust: o.gust ?? o.wind, gustKnown: o.gust > o.wind + 2, dir: o.dir ?? null, feels: chill(temp, o.wind), pop: w.pop, sky: w.sky, rain: cold ? 0 : fell ?? 0, snow: cold ? fell ?? 0 : 0, known: fell != null, depth, kind: temp <= 0.5 ? 'snow' : 'rain', step: 3, from: 'far', period: p?.name };
+    return { t, temp, model: o.temp, wind: o.wind, gust: o.gust ?? o.wind, gustKnown: o.gust > o.wind + 2, dir: o.dir ?? null, feels: chill(temp, o.wind), pop: w.pop, sky: w.sky, rain: cold ? 0 : fell ?? 0, snow: cold ? fell ?? 0 : 0, known: fell != null, depth, kind: kindAt(S, t, temp <= 0.5 ? 'snow' : 'rain'), step: 3, from: 'far', period: p?.name };
   }).filter(Boolean);
 }
