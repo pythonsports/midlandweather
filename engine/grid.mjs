@@ -69,6 +69,8 @@ export const latestRun = (now = Date.now()) => Math.floor((now - 4.2 * HOUR) / (
 const EVERY3 = new Set(['squall', 'blow', 'ice', 'depth']);
 const HOURS = 48;
 
+// Some fields come every three hours by design, so an hour of theirs is missing only when the step that covers it is
+export function gapsOf(have, keys, hours = HOURS) { const o = {}; for (const k of keys) { const G = []; for (let i = 0; i < hours; i++) { const j = EVERY3.has(k) && i ? Math.min(hours - 1, i - (i % 3) + 2) : i; if (!have[k][j]) G.push(i); } if (G.length) o[k] = G; } return o; }
 export async function buildRun(run, { log = () => {}, only } = {}) {
   const steps = Array.from({ length: HOURS }, (_, i) => run + (i + 1) * HOUR);
   const keys = Object.keys(VARS).filter((k) => !only || only.includes(k)), jobs = [];
@@ -86,6 +88,7 @@ export async function buildRun(run, { log = () => {}, only } = {}) {
     } catch { failed++; }
     if (++done % 60 === 0) log(`${done}/${jobs.length}`);
   });
+  const gaps = gapsOf(have, keys); // hours whose own piece never came. The nearest one stands in below, which is fine for a map and not for saying a road is clear
   // fill the steps between: the nearest step that arrived
   for (const k of keys) for (let i = 0; i < HOURS; i++) if (!have[k][i]) {
     let b = -1; for (let d = 1; d < 5 && b < 0; d++) { if (have[k][i - d]) b = i - d; else if (have[k][i + d]) b = i + d; }
@@ -94,7 +97,7 @@ export async function buildRun(run, { log = () => {}, only } = {}) {
   if (data.depth) landDepth(data.depth, w, h);
   const missing = keys.filter((k) => !have[k].some(Boolean));
   if (failed > jobs.length * 0.1 || missing.length) throw new Error(`forecast run incomplete (${failed} of ${jobs.length} pieces missing)`);
-  return { meta: { run: iso(run), box: BOX, w, h, hours: HOURS, first: iso(steps[0]), vars: Object.fromEntries(keys.map((k) => [k, VARS[k].k])), order: keys, pieces: jobs.length, failed, built: new Date().toISOString(), source: 'Environment and Climate Change Canada, HRDPS 2.5 km' }, data };
+  return { meta: { run: iso(run), box: BOX, w, h, hours: HOURS, first: iso(steps[0]), vars: Object.fromEntries(keys.map((k) => [k, VARS[k].k])), order: keys, pieces: jobs.length, failed, gaps, built: new Date().toISOString(), source: 'Environment and Climate Change Canada, HRDPS 2.5 km' }, data };
 }
 
 // The model gives no snow depth over water, so a shoreline town or an island would read bare. Cells that are

@@ -28,7 +28,7 @@ const fell = (c, k, n) => c.L.slice(Math.max(0, c.i - n), c.i + 1).some((q) => (
 export const frosty = (h, c) => { let last = c.frost ?? -Infinity; for (let j = Math.max(0, c.i - 3); j <= c.i; j++) if (c.L[j].temp <= 1) last = Math.max(last, c.L[j].t); return h.t - last <= 2 * HR && h.t >= last; };
 export function whyHigh(h, c) {
   if (c.stop) return [0, c.stop === true ? 'official warning' : c.stop];
-  if (h.gust >= limOf('high', c).wind) return [0, `gusts of ${Math.round(h.gust)}`]; if (c.sun <= 0) return [0, 'dark']; if (fell(c, 'snow', 6)) return [0, (h.snow || 0) >= 0.05 ? 'snow falling' : 'fresh snow'];
+  if (h.told) return [0, 'snow in the official forecast']; if (h.gust >= limOf('high', c).wind) return [0, `gusts of ${Math.round(h.gust)}`]; if (c.sun <= 0) return [0, 'dark']; if (fell(c, 'snow', 6)) return [0, (h.snow || 0) >= 0.05 ? 'snow falling' : 'fresh snow'];
   if (h.temp <= 0 && (fell(c, 'rain', 12) || h.pop >= 30)) return [0, h.pop >= 30 ? `${h.pop}% ${h.kind || 'snow'}, below 0°` : 'wet, then below 0°']; if (h.temp <= 0 || frosty(h, c)) return [1, 'check for frost']; if ((h.depth ?? 0) >= 1) return [1, 'snow lying']; if ((h.rain || 0) > 0.1 || h.pop >= 60) return [1, 'wet']; return c.warned ? [1, 'wind statement'] : c.care ? [1, c.care] : [2, 'dry and above 0°'];
 }
 export const JOBS = [
@@ -39,9 +39,9 @@ export const JOBS = [
   { k: 'dig', n: 'Dig and grade', w: 'Under 5 mm of rain in the day before. Gold: to 15', f: (h, c) => { const r = c.L.slice(Math.max(0, c.i - 24), c.i + 1).reduce((a, q) => a + (q.rain || 0), 0); const M = limOf('dig', c).rain; return c.wild || h.rain > 0.5 ? 0 : r < M ? 2 : r < Math.max(15, M) ? 1 : 0; } },
 ];
 // falling snow is no reason to stay in; rain is
-export const rainy = (h, at) => h.pop >= at && !(h.kind === 'snow' && h.temp <= 0.5);
+export const rainy = (h, at) => h.pop >= at && !h.told && !(h.kind === 'snow' && h.temp <= 0.5);
 export const PLAY = [
-  { k: 'out', n: 'Play outside', w: 'Dry or snowing, and warmer than −15°. Gold: maybe wet, windy or a short one', f: (h, c) => { const r = recess(h.temp, h.feels); return r === 'in' || c.blow ? 3 : c.sun <= -4 ? 0 : r === 'short' || rainy(h, 31) || h.gust >= 45 || /warnings/.test(c.care || '') ? (rainy(h, 80) ? 0 : 1) : 2; } },
+  { k: 'out', n: 'Play outside', w: 'Dry or snowing, and warmer than −15°. Gold: maybe wet, windy or a short one', f: (h, c) => { const r = recess(h.temp, h.feels); return r === 'in' || c.blow ? 3 : c.sun <= -4 ? 0 : r === 'short' || rainy(h, 31) || h.gust >= 45 || h.told || /warnings/.test(c.care || '') ? (rainy(h, 80) ? 0 : 1) : 2; } },
   { k: 'snowman', n: 'Build a snowman', w: '5 cm down and near 0°, so it sticks', f: (h, c) => (c.blow || c.sun <= -4 || (h.depth ?? 0) < 4 || rainy(h, 80) ? 0 : h.temp >= -2 && h.temp <= 3 ? 2 : h.temp > -6 && h.temp < 5 ? 1 : 0) },
   { k: 'sled', n: 'Go sledding', w: '10 cm down. Gold: thin or soft at 5 cm', f: (h, c) => (c.blow || c.sun <= -4 || rainy(h, 80) ? 0 : (h.depth ?? 0) >= 9.5 && h.temp <= 1 ? 2 : (h.depth ?? 0) >= 4.5 && h.temp <= 3 ? 1 : 0) },
   { k: 'puddle', n: 'Splash in puddles', w: 'After rain, 4° or more', f: (h, c) => { const r = c.L.slice(Math.max(0, c.i - 10), c.i + 1).reduce((a, q) => a + (q.rain || 0), 0); return c.blow || c.sun <= -4 || h.temp < 4 ? 0 : r >= 2 ? 2 : r >= 0.5 ? 1 : 0; } },

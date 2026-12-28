@@ -10,7 +10,15 @@ export function settle(S, L = S.later) {
   let d = 0; for (const p of P) { const night = p.low != null, v = p.high ?? p.low, key = dayOf(t0 + d * 24 * HR); if (night) d++; if (v == null) continue; const W = M.filter(([t]) => { const h = hourOf(t); return t > from && (night ? dayOf(t - 12 * HR) === key && (h >= 18 || h <= 8) : dayOf(t) === key && h >= 9 && h <= 17); }); if (!W.length) continue; const a = hourOf(W[0][0]), z = hourOf(W.at(-1)[0]); if (night ? (a < 18 && a > 2) || z > 8 || z < 5 : a > 12 || z < 14) continue; const b = W.reduce((x, y) => ((night ? y[1] < x[1] : y[1] > x[1]) ? y : x)); A.push([b[0], v - b[1]]); }
   if (A.length < 2) return null; return (t) => { if (t <= A[0][0]) return A[0][1]; for (let i = 1; i < A.length; i++) if (t <= A[i][0]) return lerp(A[i - 1][1], A[i][1], (t - A[i - 1][0]) / (A[i][0] - A[i - 1][0])); return A.at(-1)[1]; };
 }
-export function hours(S) {
+// Sometimes the official words promise an amount of snow and the hours beside them stay dry. The words win: every hour of that day or night becomes likely snow, marked told, with its exact hours unknown
+const AMT = /(local )?(?:snowfall )?amounts? (?:near |up to |of )?(\d+)(?: to (\d+))? cm/i;
+export function believe(S, H) {
+  const by = new Map(); for (const h of H) { if (h.t < S.now - HR) continue; const p = periodAt(S, h.t); if (p) (by.get(p) || by.set(p, []).get(p)).push(h); }
+  for (const [p, A] of by) { const t = p.text || '', m = t.match(AMT); if (!m || m[1] || !/\b(snow|flurries|squalls)\b/i.test(t) || +(m[3] ?? m[2]) < 1) continue; if (p === S.city?.periods?.[0] && /ending|tapering|easing|early/i.test(t)) continue; const pc = +(t.match(/(\d+) percent chance/)?.[1] ?? 80); if (A.length < 3 || pc < 40 || A.some((h) => h.pop >= 40 || h.snow >= 0.1)) continue; for (const h of A) { h.pop = Math.max(h.pop, pc); h.kind = 'snow'; h.sky = Math.max(h.sky ?? 0, 9); h.told = true; } }
+  return H;
+}
+export function hours(S) { return believe(S, hoursOf0(S)); }
+function hoursOf0(S) {
   const now = S.now, model = S.hours || [], off = new Map((S.city?.hourly || []).map((h) => [h.t, h])); if (!model.length) return [];
   const room = limits(S), told = (S.city?.hourly || []).some((h) => h.gust); const fit = settle(S), tEnd = (S.city?.hourly || []).filter((h) => h.temp != null).at(-1)?.t ?? Infinity; let last = 0; // how far the official temperature sat from the model at the end of its 24 hours
   return model.map((m) => {
