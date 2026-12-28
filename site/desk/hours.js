@@ -42,7 +42,7 @@ const hourText = kept({ hour: 'numeric', hourCycle: 'h23' }), hourOf = (t) => +h
 export function limits(S) { const P = S.city?.periods || [], by = {}, t0 = first(S); let d = 0; P.forEach((p, i) => { const night = p.low != null, k = dayOf(t0 + d * 24 * HR), v = p.high ?? p.low; if (v == null) return; (by[k] ??= []).push(v); if (night) { d++; (by[dayOf(t0 + d * 24 * HR)] ??= []).push(v); } void i; }); return (t) => { const a = by[dayOf(t)]; return a?.length > 1 ? [Math.min(...a), Math.max(...a)] : null; }; }
 // The next change worth a sentence: showers possible until, rain from, or dry through.
 // 2 AM on Monday is Sunday night to everyone but a clock
-export const nightly = (t, day) => { const h = hourOf(t), d = day(t); if (h >= 6 && h < 18) return d; if (h < 6 && d === 'today') return 'early today'; const b = h < 6 ? day(t - 6 * HR) : d; return b === 'today' ? 'tonight' : `${b} night`; };
+export const nightly = (t, day) => { const h = hourOf(t), d = day(t); if (h >= 6 && h < 18) return d; if (h < 6) return `early ${d}`; return d === 'today' ? 'tonight' : `${d} night`; };
 export function outlook(H, hr0, day0, fall = null) {
   const hr = (t) => (hourOf(t) === 0 && /AM/.test(hr0(t)) ? 'midnight' : hr0(t)), day = (t) => nightly(t, day0);
   const h = H.filter((x) => !x.past || x === H[0]), wet = (x) => x.pop >= 70, may = (x) => x.pop >= 30 && x.pop < 70, W = (x) => (x.kind === 'snow' ? (/flurr/i.test(x.text || '') ? 'Flurries' : 'Snow') : 'Rain'), first = h.findIndex(wet), out = [];
