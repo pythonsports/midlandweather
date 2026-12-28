@@ -3,7 +3,7 @@
 import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib'; import { fileURLToPath } from 'node:url';
 const WEB = path.dirname(fileURLToPath(import.meta.url)), OUT = path.join(WEB, 'out'); process.env.MIDLAND_PUBLIC ||= '1'; process.env.MIDLAND_LIVE_CACHE ||= path.join(WEB, 'keep', 'cache'); process.env.MIDLAND_SAVED ||= path.join(WEB, 'keep', 'saved');
 fs.mkdirSync(OUT, { recursive: true }); fs.mkdirSync(process.env.MIDLAND_SAVED, { recursive: true });
-const { state } = await import('../engine/state.mjs'), { CACHE, SAVED, HOUR, get } = await import('../engine/net.mjs'), { writeStory } = await import('../engine/story.mjs'), F = await import('../site/desk/facts.js'), L = await import('../site/desk/later.js'), K = await import('../site/desk/kit.js');
+const { state } = await import('../engine/state.mjs'), { CACHE, SAVED, HOUR, get } = await import('../engine/net.mjs'), { writeStory } = await import('../engine/story.mjs'), F = await import('../site/desk/facts.js'), L = await import('../site/desk/later.js'), K = await import('../site/desk/kit.js'), { brief, remember } = await import('./alerts/brief.mjs');
 const read = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } }, save = (f, o) => { fs.writeFileSync(`${f}.tmp`, typeof o === 'string' || Buffer.isBuffer(o) ? o : JSON.stringify(o)); fs.renameSync(`${f}.tmp`, f); }, t0 = Date.now();
 const S = await state({ wait: true }); if (!S.hours?.length || !S.city?.periods?.length) throw new Error(`the main feeds did not answer: ${S.sources.filter((s) => !s.ok).map((s) => `${s.key} ${s.error}`).join('; ')}`);
 // the official forecast is saved when it changes, so the site can say how right it was
@@ -17,6 +17,8 @@ S.later = (long?.later || []).filter((q) => q.t > S.now - 3 * HOUR); S.aloft = l
 delete S.answers; delete S.gaugeHistory; // no page of the web version reads them
 // each file carries the time it stands for in its gzip header, so worker.js can take the newer of the PC's copy and the hourly job's without opening either
 const gz = (n, b, t) => { const z = zlib.gzipSync(b, { level: 9 }); z.writeUInt32LE(Math.floor(t / 1000), 4); save(path.join(OUT, `${n}.gz`), z); }; gz('state.json', JSON.stringify(S), S.now);
+// the few numbers the phone alerts go by (web/alerts)
+try { const FL = path.join(SAVED, 'fell.json'), fell = remember(read(FL, {}), S); save(FL, fell); const b = brief(S, fell); if (b) gz('alerts.json', JSON.stringify(b), S.now); } catch (e) { console.warn('alerts', e.message); }
 const story = path.join(SAVED, 'story.json'); if (fs.existsSync(story)) gz('story.json', fs.readFileSync(story), read(story, {}).made || 0);
 const G = path.join(CACHE, 'grid.bin'), mark = path.join(OUT, 'grid.run'), run = S.grid?.built || ''; if (fs.existsSync(G) && read(mark, '') !== run) { gz('grid.bin', fs.readFileSync(G), Date.parse(S.grid.run)); save(mark, JSON.stringify(run)); }
 console.log(`${new Date(S.now).toISOString()} ${S.midland.temp}° from ${S.midland.stations} stations, run ${S.grid?.run}, ${S.later.length} later steps, ${Math.round((Date.now() - t0) / 1000)} s. Missing: ${S.sources.filter((s) => !s.ok).map((s) => s.key).join(', ') || 'none'}`); void get; process.exit(0);

@@ -12,6 +12,6 @@ if (!sh('gh', ['release', 'view', 'live']).ok) console.log(sh('gh', ['release', 
 // the model file first, so the page never asks for one that is not there yet. Unchanged files are left alone
 let bad = 0; const send = async (f) => { if (!fs.existsSync(`web/out/${f}`) || (f === 'grid.bin.gz' && made(`in/${f}`) === made(`web/out/${f}`))) return; let u; for (let i = 0; i < 3 && !u?.ok; i++) { if (i) await wait(5000); u = sh('gh', ['release', 'upload', 'live', `web/out/${f}`, '--clobber']); } console.log(`${f} ${u.ok ? 'sent' : `not sent: ${u.out}`}`); bad += !u.ok; };
 await send('grid.bin.gz'); if (bad) fs.rmSync('web/out/grid.run', { force: true }); // so the next round sends it again
-await send('story.json.gz'); await send('state.json.gz');
+await send('story.json.gz'); await send('alerts.json.gz'); await send('state.json.gz');
 const tar = sh('tar', ['-czf', 'web/out/keep.tar.gz', 'web/keep', 'web/out/grid.run']); if (!tar.ok) { console.log(tar.out); process.exit(1); } await send('keep.tar.gz');
 process.exit(bad ? 1 : 0);
