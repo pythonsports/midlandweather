@@ -25,6 +25,7 @@ const FEEDS = {
   odds: { every: 6 * HOUR, stale: 30 * HOUR, name: '15-day odds from 21 model runs', by: 'Environment Canada GEPS', run: feeds.readOdds },
   upper: { every: 6 * HOUR, stale: 18 * HOUR, name: 'Air 1.5 km up', by: 'Environment Canada RDPS', run: feeds.readUpper },
   lake: { every: 12 * HOUR, stale: 96 * HOUR, name: 'Lake Huron water temperature', by: 'NOAA GLERL', run: feeds.readLake },
+  water: { every: 3 * HOUR, stale: 18 * HOUR, name: 'Water temperature and waves', by: 'Environment Canada WCPS and RDWPS', run: feeds.readWater },
   kp: { every: 3 * HOUR, stale: 24 * HOUR, name: 'Northern lights index', by: 'NOAA Space Weather', run: feeds.readKp },
   bias: { every: 12 * HOUR, stale: 96 * HOUR, name: 'Forecast check', by: 'Your saved forecasts', run: readBias },
 };
@@ -111,7 +112,7 @@ export function assemble(now, override = {}) {
     now, tz: 'America/Toronto', place: 'Midland, Ontario',
     midland: est == null ? null : { temp: round(est), how, feels: w0 ? round(chill(est, w0.wind)) : null, wind: w0?.wind ?? null, gust: w0?.gust ?? null, dir: w0?.dir ?? null, sky: w0?.sky ?? null, rain: w0?.rain ?? 0, snow: w0?.snow ?? 0, depth: w0?.depth ?? null, stations: near.length },
     hours: h, needs: needs(h, now), findings, city: d.city, stations: st, gauges: d.gauges, odds: d.odds, towns, drive: drive(usable, st, now),
-    upper: d.upper, lake: d.lake, kp: d.kp, bias: d.bias, proof, moon: moonAt(now), onThisDay: hist?.byDay[today.slice(5)] ? { date: today, all: hist.byDay[today.slice(5)].all } : null,
+    upper: d.upper, lake: d.lake, water: d.water ?? null, kp: d.kp, bias: d.bias, proof, moon: moonAt(now), onThisDay: hist?.byDay[today.slice(5)] ? { date: today, all: hist.byDay[today.slice(5)].all } : null,
     christmas: hist?.christmas ?? null, gaugeHistory: gaugeHist ? { daily: gaugeHist.daily, swings: gaugeHist.swings, abs3h: gaugeHist.abs3h, hours: gaugeHist.hours } : null,
     grid: run ? run.meta : null, radar: feeds.radarTimes(now), sources,
   };

@@ -31,7 +31,7 @@ async function point(layer, time, d = 0.03, at = MIDLAND, run = null) {
 
 // Twenty-one runs of the global model: how many of them give snow, rain or a thaw on each day.
 const G = 'GEPS.DIAG.24_';
-const ODDS = { hi: 'T8.ERC50', hi10: 'T8.ERC10', hi90: 'T8.ERC90', lo: 'T7.ERC50', snow: 'SNMM.ERGE2.5', snowBig: 'SNMM.ERGE10', rain: 'RNMM.ERGE5' };
+const ODDS = { hi: 'T8.ERC50', hi10: 'T8.ERC10', hi90: 'T8.ERC90', lo: 'T7.ERC50', snow: 'SNMM.ERGE2.5', snowBig: 'SNMM.ERGE10', rain: 'RNMM.ERGE5', sn10: 'SNMM.ERC10', sn90: 'SNMM.ERC90', rn10: 'RNMM.ERC10', rn90: 'RNMM.ERC90' }; // the last four are the range eight in ten of the runs fall in: mm of water, and a mm of snow's water is about a cm of snow
 export async function readOdds() {
   const t0 = Math.floor((Date.now() - 12 * HOUR) / (24 * HOUR)) * 24 * HOUR + 12 * HOUR; // days run 7 AM to 7 AM
   const days = Array.from({ length: 14 }, (_, i) => t0 + (i + 1) * 24 * HOUR), jobs = [];
@@ -50,6 +50,16 @@ export async function readUpper() { // air 1.5 km up, for the lake-effect check
   const got = await pool(steps, 5, (t) => point('RDPS_10km_AirTemp_850mb', iso(t)));
   const v = steps.map((t, i) => [t, got[i] && !got[i].error ? round(got[i].v) : null]).filter((x) => x[1] != null);
   if (v.length < 6) throw new Error('upper air not available'); return v;
+}
+// The water by hour, from Environment Canada's 1 km lake models (Water Cycle Prediction System, and the wave model): half a metre down, and how high the waves are.
+// Two places: Midland harbour, and the open southern bay 33 km west of it. Three days of temperature, two of waves. A model, not a thermometer.
+export const WATER = { town: { lat: 44.76, lon: -79.885 }, bay: { lat: 44.85, lon: -80.3 } };
+export async function readWater() {
+  const t0 = Math.floor(Date.now() / (3 * HOUR)) * 3 * HOUR, steps = Array.from({ length: 25 }, (_, i) => t0 + i * 3 * HOUR), jobs = [];
+  for (const p of ['town', 'bay']) steps.forEach((t, i) => { jobs.push([p, 'temp', i, 'WCPS_1km_SeaWaterPotentialTemp_0.5m', t]); if (i < 16) jobs.push([p, 'wave', i, 'RDWPS-Lake-Huron-Michigan_1km_HTSGW', t]); });
+  const got = await pool(jobs, 6, ([p, , , l, t]) => point(l, iso(t), 0.006, WATER[p])), out = { t: steps, town: { temp: [], wave: [] }, bay: { temp: [], wave: [] }, run: null };
+  jobs.forEach(([p, k, i], j) => { const g = got[j], v = g && !g.error ? g.v : null; out[p][k][i] = v == null ? null : k === 'temp' ? round(v - 273.15, 1) : round(v, 2); if (v != null && k === 'temp') out.run ??= g.run; });
+  if (out.town.temp.filter((v) => v != null).length < 12) throw new Error('water temperature not available'); return out;
 }
 export async function readLake() {
   const l = (await get('https://apps.glerl.noaa.gov/coastwatch/ftp/glsea/avgtemps/glsea-temps_1024_3.dat', { type: 'text' })).trim().split('\n').at(-1).trim().split(/\s+/).map(Number);
