@@ -14,7 +14,7 @@ export function settle(S, L = S.later) {
 const AMT = /(local )?(?:snowfall )?amounts? (?:near |up to |of )?(\d+)(?: to (\d+))? cm/i;
 export function believe(S, H) {
   const by = new Map(); for (const h of H) { if (h.t < S.now - HR) continue; const p = periodAt(S, h.t); if (p) (by.get(p) || by.set(p, []).get(p)).push(h); }
-  for (const [p, A] of by) { const t = p.text || '', m = t.match(AMT); if (!m || m[1] || !/\b(snow|flurries|squalls)\b/i.test(t) || +(m[3] ?? m[2]) < 1) continue; if (p === S.city?.periods?.[0] && /ending|tapering|easing|early/i.test(t)) continue; const pc = +(t.match(/(\d+) percent chance/)?.[1] ?? 80); if (A.length < 3 || pc < 40 || A.some((h) => h.pop >= 40 || h.snow >= 0.1)) continue; for (const h of A) { h.pop = Math.max(h.pop, pc); h.kind = 'snow'; h.sky = Math.max(h.sky ?? 0, 9); h.told = true; } }
+  for (const [p, A] of by) { const t = p.text || '', m = t.match(AMT); if (!m || m[1] || !/\b(snow|flurries|squalls)\b/i.test(t) || +(m[3] ?? m[2]) < 1) continue; if (p === S.city?.periods?.[0] && /ending|tapering|easing|early/i.test(t)) continue; const pc = +(t.match(/(\d+) percent chance/)?.[1] ?? 80); if (A.length < 3 || pc < 40 || A.filter((h) => h.pop >= 40 || h.snow >= 0.1).length >= 3 || A.reduce((s, h) => s + (h.snow || 0), 0) >= +m[2] / 2) continue; /* one damp hour is not the snow they mean: three, or half the amount, is */ for (const h of A) { h.pop = Math.max(h.pop, pc); h.kind = 'snow'; h.sky = Math.max(h.sky ?? 0, 9); h.told = true; } }
   return H;
 }
 export function hours(S) { return believe(S, hoursOf0(S)); }
