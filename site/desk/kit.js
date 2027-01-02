@@ -31,7 +31,7 @@ const sv = (tag, a = {}) => { const e = document.createElementNS(NS, tag); for (
 // A chart in plain SVG. x and y are ranges in data units; everything after that is placed in data units.
 export class Plot {
   constructor(host, { x, y, m = {}, h = null, label = '' }) {
-    this.host = host; host.classList.add('plot'); const r = host.getBoundingClientRect(); this.w = Math.max(200, r.width); this.h = h ?? Math.max(120, r.height); this.m = { l: 58, r: 24, t: 24, b: 40, ...m }; this.x = x; this.y = y; this.k = 0;
+    this.host = host; host.classList.add('plot'); const r = host.getBoundingClientRect(); this.w = Math.max(120, r.width); this.h = h ?? Math.max(120, r.height); this.m = { l: 58, r: 24, t: 24, b: 40, ...m }; this.x = x; this.y = y; this.k = 0;
     this.s = sv('svg', { width: this.w, height: this.h, viewBox: `0 0 ${this.w} ${this.h}`, role: 'img', 'aria-label': label }); host.append(this.s);
   }
   X(v) { return this.m.l + (v - this.x[0]) / (this.x[1] - this.x[0]) * (this.w - this.m.l - this.m.r); }

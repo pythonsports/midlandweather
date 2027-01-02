@@ -3,7 +3,7 @@
 import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib'; import { fileURLToPath } from 'node:url';
 const WEB = path.dirname(fileURLToPath(import.meta.url)), OUT = path.join(WEB, 'out'); process.env.MIDLAND_PUBLIC ||= '1'; process.env.MIDLAND_LIVE_CACHE ||= path.join(WEB, 'keep', 'cache'); process.env.MIDLAND_SAVED ||= path.join(WEB, 'keep', 'saved');
 fs.mkdirSync(OUT, { recursive: true }); fs.mkdirSync(process.env.MIDLAND_SAVED, { recursive: true });
-const { state } = await import('../engine/state.mjs'), { CACHE, SAVED, HOUR, get } = await import('../engine/net.mjs'), { writeStory } = await import('../engine/story.mjs'), F = await import('../site/desk/facts.js'), L = await import('../site/desk/later.js'), K = await import('../site/desk/kit.js'), { brief, remember } = await import('./alerts/brief.mjs');
+const { state } = await import('../engine/state.mjs'), { CACHE, SAVED, HOUR, get } = await import('../engine/net.mjs'), { writeStory } = await import('../engine/story.mjs'), F = await import('../site/desk/facts.js'), L = await import('../site/desk/later.js'), K = await import('../site/desk/kit.js'), W7 = await import('../site/desk/global.js'), { brief, remember } = await import('./alerts/brief.mjs');
 const read = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } }, save = (f, o) => { fs.writeFileSync(`${f}.tmp`, typeof o === 'string' || Buffer.isBuffer(o) ? o : JSON.stringify(o)); fs.renameSync(`${f}.tmp`, f); }, t0 = Date.now();
 const S = await state({ wait: true }); if (!S.hours?.length || !S.city?.periods?.length) throw new Error(`the main feeds did not answer: ${S.sources.filter((s) => !s.ok).map((s) => `${s.key} ${s.error}`).join('; ')}`);
 // the official forecast is saved when it changes, so the site can say how right it was
@@ -13,6 +13,7 @@ const AF = path.join(SAVED, 'ec-actuals-cache.json'), act = read(AF, { actuals: 
 try { writeStory(S.now); } catch (e) { console.warn('story', e.message); }
 // the longer model once for everyone, instead of about 100 requests from every phone. Kept until the next run
 const slot = Math.floor((S.now - 5 * HOUR) / (6 * HOUR)), LF = path.join(CACHE, 'later.json'); let long = read(LF, null); if (long?.slot !== slot) { try { const later = await L.later(S.now), aloft = S.upper?.length ? await L.aloft(S.upper.at(-1)[0], S.now) : []; long = { slot, later, aloft }; save(LF, long); } catch (e) { console.warn('longer model', e.message); } }
+{ const w = Math.floor((S.now - 6 * HOUR) / (12 * HOUR)), WF = path.join(CACHE, 'week.json'); let wk = read(WF, null); if (wk?.slot !== w) { try { wk = { slot: w, v: await W7.seven(S.now) }; save(WF, wk); } catch (e) { console.warn('global model', e.message); } } S.week = (wk?.v || []).filter((q) => q.t > S.now); }
 S.later = (long?.later || []).filter((q) => q.t > S.now - 3 * HOUR); S.aloft = long?.aloft || []; S.savedHigh = F.savedHigh(saved, K.ymd(S.now)) ?? null;
 delete S.answers; delete S.gaugeHistory; // no page of the web version reads them
 // each file carries the time it stands for in its gzip header, so worker.js can take the newer of the PC's copy and the hourly job's without opening either
