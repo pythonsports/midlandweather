@@ -13,7 +13,7 @@ const AF = path.join(SAVED, 'ec-actuals-cache.json'), act = read(AF, { actuals: 
 try { writeStory(S.now); } catch (e) { console.warn('story', e.message); }
 // the longer model once for everyone, instead of about 100 requests from every phone. Kept until the next run
 const slot = Math.floor((S.now - 5 * HOUR) / (6 * HOUR)), LF = path.join(CACHE, 'later.json'); let long = read(LF, null); if (long?.slot !== slot) { try { const later = await L.later(S.now), aloft = S.upper?.length ? await L.aloft(S.upper.at(-1)[0], S.now) : []; long = { slot, later, aloft }; save(LF, long); } catch (e) { console.warn('longer model', e.message); } }
-{ const w = Math.floor((S.now - 6 * HOUR) / (12 * HOUR)), WF = path.join(CACHE, 'week.json'); let wk = read(WF, null); if (wk?.slot !== w) { try { wk = { slot: w, v: await W7.seven(S.now) }; save(WF, wk); } catch (e) { console.warn('global model', e.message); } } S.week = (wk?.v || []).filter((q) => q.t > S.now); }
+{ const w = Math.floor((S.now - 6 * HOUR) / (12 * HOUR)), WF = path.join(CACHE, 'week.json'); let wk = read(WF, null); if (wk?.slot !== w) { try { wk = { slot: w, v: await Promise.race([W7.seven(S.now), new Promise((_, no) => setTimeout(() => no(new Error('slower than two minutes')), 12e4))]) }; save(WF, wk); } catch (e) { console.warn('global model', e.message); } } S.week = (wk?.v || []).filter((q) => q.t > S.now); }
 S.later = (long?.later || []).filter((q) => q.t > S.now - 3 * HOUR); S.aloft = long?.aloft || []; S.savedHigh = F.savedHigh(saved, K.ymd(S.now)) ?? null;
 delete S.answers; delete S.gaugeHistory; // no page of the web version reads them
 // each file carries the time it stands for in its gzip header, so worker.js can take the newer of the PC's copy and the hourly job's without opening either
